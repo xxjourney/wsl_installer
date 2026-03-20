@@ -20,9 +20,10 @@ This project provides an automated, unified setup for installing the Windows Sub
 
 1. Download or clone this repository to your Windows machine.
 2. Open Windows Terminal with **PowerShell as Administrator**.
-3. Run the setup script:
+3. Run the setup script using the `Bypass` execution policy:
 
 ```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force
 .\AutoSetup.ps1
 ```
 
