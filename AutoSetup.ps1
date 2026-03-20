@@ -104,57 +104,76 @@ if (Test-Path $TerminalSettingsPath) {
     Copy-Item -Path $TerminalSettingsPath -Destination "$TerminalSettingsPath.bak" -Force
     
     $settings = Get-Content -Path $TerminalSettingsPath -Raw | ConvertFrom-Json
-    $profiles = $settings.profiles.list
-
-    $pwshProfile = $profiles | Where-Object { $_.name -match "PowerShell" }
-    if ($pwshProfile) {
-        if (-not $pwshProfile.font) {
-            $pwshProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
-        }
-        $pwshProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGL Nerd Font" -Force
-        Write-Host "Updated PowerShell profile font in Windows Terminal." -ForegroundColor Green
-    }
-
-    $ubuntuProfile = $profiles | Where-Object { $_.name -eq "Ubuntu" }
-    if (-not $ubuntuProfile) {
-        $newProfile = [PSCustomObject]@{
-            commandline = "C:\WINDOWS\system32\wsl.exe -d Ubuntu"
-            colorScheme = "Ubuntu"
-            font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
-            guid = "{b453ae62-c2c6-4839-a966-009a87ff44bf}"
-            hidden = $false
-            icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
-            name = "Ubuntu"
-            startingDirectory = "~"
-        }
-        $settings.profiles.list += $newProfile
-        Write-Host "Added Ubuntu profile to Windows Terminal." -ForegroundColor Green
+    
+    # Ensure we are operating on the 'list' array inside 'profiles'
+    if ($null -ne $settings.profiles.list) {
+        $profilesList = $settings.profiles.list
+    } elseif ($settings.profiles -is [array]) {
+        # Fallback for older Windows Terminal versions where profiles is just an array
+        $profilesList = $settings.profiles
     } else {
-        if (-not $ubuntuProfile.font) {
-            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
-        }
-        $ubuntuProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGS Nerd Font" -Force
-        $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
-        $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
-        Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
+        Write-Host "Could not determine Windows Terminal profiles structure. Skipping Terminal config." -ForegroundColor Red
+        $profilesList = $null
     }
 
-    # Reorder profiles to put Ubuntu and PowerShell at the top of the list
-    $newList = @()
-    $ubuntuProfileObj = $settings.profiles.list | Where-Object { $_.name -eq "Ubuntu" } | Select-Object -First 1
-    $pwshProfileObj = $settings.profiles.list | Where-Object { $_.name -match "PowerShell" } | Select-Object -First 1
-    
-    if ($ubuntuProfileObj) { $newList += $ubuntuProfileObj }
-    if ($pwshProfileObj) { $newList += $pwshProfileObj }
-    
-    foreach ($prof in $settings.profiles.list) {
-        if ($prof.name -ne "Ubuntu" -and $prof.name -notmatch "PowerShell") {
-            $newList += $prof
+    if ($null -ne $profilesList) {
+        $pwshProfile = $profilesList | Where-Object { $_.name -match "PowerShell" }
+        if ($pwshProfile) {
+            if (-not $pwshProfile.font) {
+                $pwshProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
+            }
+            $pwshProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGL Nerd Font" -Force
+            Write-Host "Updated PowerShell profile font in Windows Terminal." -ForegroundColor Green
         }
-    }
-    $settings.profiles.list = $newList
 
-    $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $TerminalSettingsPath
+        $ubuntuProfile = $profilesList | Where-Object { $_.name -eq "Ubuntu" }
+        if (-not $ubuntuProfile) {
+            $newProfile = [PSCustomObject]@{
+                commandline = "C:\WINDOWS\system32\wsl.exe -d Ubuntu"
+                colorScheme = "Ubuntu"
+                font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
+                guid = "{b453ae62-c2c6-4839-a966-009a87ff44bf}"
+                hidden = $false
+                icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
+                name = "Ubuntu"
+                startingDirectory = "~"
+            }
+            $profilesList += $newProfile
+            Write-Host "Added Ubuntu profile to Windows Terminal." -ForegroundColor Green
+        } else {
+            if (-not $ubuntuProfile.font) {
+                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
+            }
+            $ubuntuProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGS Nerd Font" -Force
+            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
+            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
+            Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
+        }
+
+        # Reorder profiles to put Ubuntu and PowerShell at the top of the list safely
+        $newList = New-Object System.Collections.ArrayList
+        $ubuntuProfileObj = $profilesList | Where-Object { $_.name -eq "Ubuntu" } | Select-Object -First 1
+        $pwshProfileObj = $profilesList | Where-Object { $_.name -match "PowerShell" } | Select-Object -First 1
+        
+        if ($ubuntuProfileObj) { [void]$newList.Add($ubuntuProfileObj) }
+        if ($pwshProfileObj) { [void]$newList.Add($pwshProfileObj) }
+        
+        foreach ($prof in $profilesList) {
+            if ($prof.name -ne "Ubuntu" -and $prof.name -notmatch "PowerShell") {
+                [void]$newList.Add($prof)
+            }
+        }
+        
+        # Safely assign back to the correct structure
+        if ($null -ne $settings.profiles.list) {
+            $settings.profiles.list = $newList.ToArray()
+        } else {
+            $settings.profiles = $newList.ToArray()
+        }
+
+        $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $TerminalSettingsPath
+        Write-Host "Windows Terminal settings saved safely." -ForegroundColor Green
+    }
 } else {
     Write-Host "Windows Terminal settings.json not found at $TerminalSettingsPath. Please install Windows Terminal first." -ForegroundColor Red
 }
