@@ -23,9 +23,9 @@ if (-not $PostReboot) {
     Write-Host "Checking WSL and $WslDistroName installation status..." -ForegroundColor Cyan
 
     $wslStatus = wsl --status 2>&1
-    # Convert array output to single string and check if it contains the keywords
+    # Convert array output to single string and check if it contains the keywords safely without regex
     $wslStatusStr = $wslStatus | Out-String
-    $isWslInstalled = ($wslStatusStr -match "Default Distribution" -or $wslStatusStr -match "預設發行版本")
+    $isWslInstalled = ($wslStatusStr -like "*Default Distribution*" -or $wslStatusStr -like "*預設發行版本*")
     
     $distroInstalled = $false
     if ($isWslInstalled) {
