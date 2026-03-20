@@ -20,37 +20,55 @@ function Test-IsAdmin {
 
 # --- STAGE 1: Pre-reboot (WSL Installation) ---
 if (-not $PostReboot) {
-    Write-Host "Checking WSL installation status..." -ForegroundColor Cyan
+    Write-Host "Checking WSL and $WslDistroName installation status..." -ForegroundColor Cyan
 
     $wslStatus = wsl --status 2>&1
-    if ($wslStatus -match "Default Distribution:" -or $wslStatus -match "預設發行版本:") {
-        Write-Host "WSL is already installed. Proceeding to environment setup..." -ForegroundColor Green
+    $isWslInstalled = ($wslStatus -match "Default Distribution:" -or $wslStatus -match "預設發行版本:")
+    
+    $distroInstalled = $false
+    if ($isWslInstalled) {
+        $distroList = wsl -l -q 2>&1
+        # Convert output to string array, decode UTF-16 LE which WSL sometimes outputs, and trim
+        $distroListStr = ($distroList | Out-String).Replace("`0", "").Trim()
+        if ($distroListStr -match "(?i)\b$WslDistroName\b") {
+            $distroInstalled = $true
+        }
+    }
+
+    if ($isWslInstalled -and $distroInstalled) {
+        Write-Host "WSL and $WslDistroName are already installed. Proceeding to environment setup..." -ForegroundColor Green
         # Proceed to next stage directly if already installed
     } else {
         if (-not (Test-IsAdmin)) {
-            Write-Host "Administrator privileges are required to install WSL. Please run this script as Administrator." -ForegroundColor Red
+            Write-Host "Administrator privileges are required to install WSL or a new distribution. Please run this script as Administrator." -ForegroundColor Red
             Exit
         }
 
-        Write-Host "WSL is not installed. Preparing for installation..." -ForegroundColor Yellow
+        Write-Host "Preparing for installation..." -ForegroundColor Yellow
         
         # Copy script to Startup folder with PostReboot flag via a shortcut
         $ShortcutPath = Join-Path -Path $StartupFolder -ChildPath "WSLAutoSetup.lnk"
         $WshShell = New-Object -ComObject WScript.Shell
         $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
         $Shortcut.TargetPath = "powershell.exe"
-        $Shortcut.Arguments = "-ExecutionPolicy Bypass -NoExit -File `"$ScriptPath`" -PostReboot"
+        $Shortcut.Arguments = "-ExecutionPolicy Bypass -NoExit -File `"$ScriptPath`" -PostReboot -WslDistroName `"$WslDistroName`""
         $Shortcut.Save()
         
         Write-Host "Added resume task to Startup folder." -ForegroundColor Green
-        Write-Host "Initiating WSL installation..." -ForegroundColor Cyan
         
-        wsl --install
+        if (-not $isWslInstalled) {
+            Write-Host "Initiating full WSL installation with $WslDistroName..." -ForegroundColor Cyan
+            wsl --install -d $WslDistroName
+        } else {
+            Write-Host "WSL is installed, but $WslDistroName is missing. Installing $WslDistroName..." -ForegroundColor Cyan
+            wsl --install -d $WslDistroName
+        }
         
         Write-Host "==========================================================" -ForegroundColor Yellow
-        Write-Host "WSL installation initiated. A system reboot is required." -ForegroundColor Yellow
-        Write-Host "Please restart your computer." -ForegroundColor Yellow
+        Write-Host "Installation initiated. A system reboot might be required." -ForegroundColor Yellow
+        Write-Host "If Windows prompts you to restart, please do so." -ForegroundColor Yellow
         Write-Host "After rebooting, this script will automatically resume." -ForegroundColor Yellow
+        Write-Host "If no restart is needed, close this window, open a new Terminal and re-run with -PostReboot" -ForegroundColor Yellow
         Write-Host "==========================================================" -ForegroundColor Yellow
         Exit
     }
