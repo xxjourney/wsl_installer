@@ -119,10 +119,7 @@ if (Test-Path $TerminalSettingsPath) {
     if ($null -ne $profilesList) {
         $pwshProfile = $profilesList | Where-Object { $_.name -match "PowerShell" }
         if ($pwshProfile) {
-            if (-not $pwshProfile.font) {
-                $pwshProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
-            }
-            $pwshProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGL Nerd Font" -Force
+            $pwshProfile.font = [PSCustomObject]@{ face = "MesloLGL Nerd Font" }
             Write-Host "Updated PowerShell profile font in Windows Terminal." -ForegroundColor Green
         }
 
@@ -141,12 +138,20 @@ if (Test-Path $TerminalSettingsPath) {
             $profilesList += $newProfile
             Write-Host "Added Ubuntu profile to Windows Terminal." -ForegroundColor Green
         } else {
-            if (-not $ubuntuProfile.font) {
-                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
+            $ubuntuProfile.font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
+            
+            if ($null -eq $ubuntuProfile.colorScheme) {
+                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
+            } else {
+                $ubuntuProfile.colorScheme = "Ubuntu"
             }
-            $ubuntuProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGS Nerd Font" -Force
-            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
-            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
+            
+            if ($null -eq $ubuntuProfile.icon) {
+                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
+            } else {
+                $ubuntuProfile.icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
+            }
+
             Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
         }
 
