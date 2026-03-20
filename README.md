@@ -18,13 +18,17 @@ This project provides an automated, unified setup for installing the Windows Sub
 
 ## Quick Start
 
-1. Download or clone this repository to your Windows machine.
-2. Open Windows Terminal with **PowerShell as Administrator**.
-3. Run the setup script using the `Bypass` execution policy:
+The easiest way to run the setup is using the provided batch script, which automatically handles PowerShell execution policies.
 
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-.\AutoSetup.ps1
+1. Download or clone this repository to your Windows machine.
+2. Right-click on `RunSetup.bat` and select **"Run as administrator"**.
+
+*By default, this will install and configure `Ubuntu`.*
+
+**Custom Distribution Name:**
+If you want to install or configure a specific distribution (e.g., `Ubuntu-22.04`), open an Administrator Command Prompt or PowerShell, navigate to the folder, and run:
+```cmd
+RunSetup.bat Ubuntu-22.04
 ```
 
 ### Installation Flow
