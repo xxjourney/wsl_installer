@@ -8,6 +8,9 @@ param(
     [string]$WslDistroName = "Ubuntu"
 )
 
+# Strip any literal single or double quotes that might have been passed via the shortcut or bat file
+$WslDistroName = $WslDistroName.Trim("'").Trim('"')
+
 $StartupFolder = [Environment]::GetFolderPath('Startup')
 $ScriptPath = $MyInvocation.MyCommand.Path
 $ScriptName = [System.IO.Path]::GetFileName($ScriptPath)
