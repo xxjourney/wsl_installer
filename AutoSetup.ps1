@@ -53,7 +53,7 @@ if (-not $PostReboot) {
         $WshShell = New-Object -ComObject WScript.Shell
         $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
         $Shortcut.TargetPath = "powershell.exe"
-        $Shortcut.Arguments = "-ExecutionPolicy Bypass -NoExit -File `"$ScriptPath`" -PostReboot -WslDistroName `"$WslDistroName`""
+        $Shortcut.Arguments = "-ExecutionPolicy Bypass -NoExit -File `"$ScriptPath`" -PostReboot -WslDistroName '$WslDistroName'"
         $Shortcut.Save()
         
         Write-Host "Added resume task to Startup folder." -ForegroundColor Green
