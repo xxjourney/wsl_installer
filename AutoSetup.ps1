@@ -117,10 +117,20 @@ if (Test-Path $TerminalSettingsPath) {
     }
 
     if ($null -ne $profilesList) {
-        $pwshProfile = $profilesList | Where-Object { $_.name -match "PowerShell" }
-        if ($pwshProfile) {
+        $pwshProfile = $profilesList | Where-Object { $_.name -eq "PowerShell_OhMyPosh" }
+        if (-not $pwshProfile) {
+            $newPwshProfile = [PSCustomObject]@{
+                commandline = "powershell.exe"
+                font = [PSCustomObject]@{ face = "MesloLGL Nerd Font" }
+                guid = "{e012ac23-e18e-4a49-9c17-1f4d8a1e2f9d}"
+                hidden = $false
+                name = "PowerShell_OhMyPosh"
+            }
+            $profilesList += $newPwshProfile
+            Write-Host "Added PowerShell_OhMyPosh profile to Windows Terminal." -ForegroundColor Green
+        } else {
             $pwshProfile.font = [PSCustomObject]@{ face = "MesloLGL Nerd Font" }
-            Write-Host "Updated PowerShell profile font in Windows Terminal." -ForegroundColor Green
+            Write-Host "Updated existing PowerShell_OhMyPosh profile in Windows Terminal." -ForegroundColor Green
         }
 
         $ubuntuProfile = $profilesList | Where-Object { $_.name -eq "Ubuntu" }
@@ -155,16 +165,16 @@ if (Test-Path $TerminalSettingsPath) {
             Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
         }
 
-        # Reorder profiles to put Ubuntu and PowerShell at the top of the list safely
+        # Reorder profiles to put Ubuntu and PowerShell_OhMyPosh at the top of the list safely
         $newList = New-Object System.Collections.ArrayList
         $ubuntuProfileObj = $profilesList | Where-Object { $_.name -eq "Ubuntu" } | Select-Object -First 1
-        $pwshProfileObj = $profilesList | Where-Object { $_.name -match "PowerShell" } | Select-Object -First 1
+        $pwshProfileObj = $profilesList | Where-Object { $_.name -eq "PowerShell_OhMyPosh" } | Select-Object -First 1
         
         if ($ubuntuProfileObj) { [void]$newList.Add($ubuntuProfileObj) }
         if ($pwshProfileObj) { [void]$newList.Add($pwshProfileObj) }
         
         foreach ($prof in $profilesList) {
-            if ($prof.name -ne "Ubuntu" -and $prof.name -notmatch "PowerShell") {
+            if ($prof.name -ne "Ubuntu" -and $prof.name -ne "PowerShell_OhMyPosh") {
                 [void]$newList.Add($prof)
             }
         }
