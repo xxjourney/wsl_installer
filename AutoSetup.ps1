@@ -139,6 +139,21 @@ if (Test-Path $TerminalSettingsPath) {
         Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
     }
 
+    # Reorder profiles to put Ubuntu and PowerShell at the top of the list
+    $newList = @()
+    $ubuntuProfileObj = $settings.profiles.list | Where-Object { $_.name -eq "Ubuntu" } | Select-Object -First 1
+    $pwshProfileObj = $settings.profiles.list | Where-Object { $_.name -match "PowerShell" } | Select-Object -First 1
+    
+    if ($ubuntuProfileObj) { $newList += $ubuntuProfileObj }
+    if ($pwshProfileObj) { $newList += $pwshProfileObj }
+    
+    foreach ($prof in $settings.profiles.list) {
+        if ($prof.name -ne "Ubuntu" -and $prof.name -notmatch "PowerShell") {
+            $newList += $prof
+        }
+    }
+    $settings.profiles.list = $newList
+
     $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $TerminalSettingsPath
 } else {
     Write-Host "Windows Terminal settings.json not found at $TerminalSettingsPath. Please install Windows Terminal first." -ForegroundColor Red
@@ -147,10 +162,16 @@ if (Test-Path $TerminalSettingsPath) {
 # --- STAGE 5: WSL Setup ---
 Write-Host "`n[3/4] Configuring WSL (Ubuntu) environment..." -ForegroundColor Cyan
 
-$wslCommands = @"
-sudo apt-get update
-sudo apt-get install -y unzip wget curl
+Write-Host "Executing root-level dependencies installation inside WSL..."
+$wslRootCommands = @"
+apt-get update
+apt-get install -y unzip wget curl
 curl -s https://ohmyposh.dev/install.sh | bash -s
+"@
+$wslRootCommands | wsl -d Ubuntu -u root -e bash
+
+Write-Host "Executing user-level theme configuration inside WSL..."
+$wslUserCommands = @"
 mkdir -p ~/.poshthemes
 wget https://github.com/JanDeDobbeleer/oh-my-posh/releases/latest/download/themes.zip -O ~/.poshthemes/themes.zip
 unzip -o ~/.poshthemes/themes.zip -d ~/.poshthemes
@@ -163,9 +184,7 @@ if ! grep -q 'oh-my-posh init bash' ~/.bashrc; then
     echo 'eval "`$(oh-my-posh init bash --config '"'"'~/.poshthemes/hul10.omp.json'"'"')"' >> ~/.bashrc
 fi
 "@
-
-Write-Host "Executing setup scripts inside WSL..."
-$wslCommands | wsl -d Ubuntu -e bash
+$wslUserCommands | wsl -d Ubuntu -e bash
 
 Write-Host "WSL configuration completed." -ForegroundColor Green
 
