@@ -4,7 +4,8 @@ Automates WSL installation, Windows Terminal configuration, and Oh-My-Posh setup
 #>
 
 param(
-    [switch]$PostReboot
+    [switch]$PostReboot,
+    [string]$WslDistroName = "Ubuntu"
 )
 
 $StartupFolder = [Environment]::GetFolderPath('Startup')
@@ -133,48 +134,46 @@ if (Test-Path $TerminalSettingsPath) {
             Write-Host "Updated existing PowerShell_OhMyPosh profile in Windows Terminal." -ForegroundColor Green
         }
 
-        $ubuntuProfile = $profilesList | Where-Object { $_.name -eq "Ubuntu" }
-        if (-not $ubuntuProfile) {
-            $newProfile = [PSCustomObject]@{
-                commandline = "C:\WINDOWS\system32\wsl.exe -d Ubuntu"
+        $ubuntuProfileObj = $profilesList | Where-Object { $_.name -eq $WslDistroName -or $_.source -match "Wsl" } | Select-Object -First 1
+        if (-not $ubuntuProfileObj) {
+            $ubuntuProfileObj = [PSCustomObject]@{
+                commandline = "C:\WINDOWS\system32\wsl.exe -d $WslDistroName"
                 colorScheme = "Ubuntu"
                 font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
-                guid = "{b453ae62-c2c6-4839-a966-009a87ff44bf}"
+                source = "Windows.Terminal.Wsl"
                 hidden = $false
                 icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
-                name = "Ubuntu"
+                name = $WslDistroName
                 startingDirectory = "~"
             }
-            $profilesList += $newProfile
-            Write-Host "Added Ubuntu profile to Windows Terminal." -ForegroundColor Green
+            [void]$profilesList.Add($ubuntuProfileObj)
+            Write-Host "Added $WslDistroName profile to Windows Terminal." -ForegroundColor Green
         } else {
-            $ubuntuProfile.font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
+            $ubuntuProfileObj.font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
             
-            if ($null -eq $ubuntuProfile.colorScheme) {
-                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
+            if ($null -eq $ubuntuProfileObj.colorScheme) {
+                $ubuntuProfileObj | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
             } else {
-                $ubuntuProfile.colorScheme = "Ubuntu"
+                $ubuntuProfileObj.colorScheme = "Ubuntu"
             }
             
-            if ($null -eq $ubuntuProfile.icon) {
-                $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
+            if ($null -eq $ubuntuProfileObj.icon) {
+                $ubuntuProfileObj | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
             } else {
-                $ubuntuProfile.icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
+                $ubuntuProfileObj.icon = "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png"
             }
 
-            Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
+            Write-Host "Updated existing WSL profile in Windows Terminal." -ForegroundColor Green
         }
 
-        # Reorder profiles to put Ubuntu and PowerShell_OhMyPosh at the top of the list safely
+        # Reorder profiles to put WSL and PowerShell_OhMyPosh at the top of the list safely
         $newList = New-Object System.Collections.ArrayList
-        $ubuntuProfileObj = $profilesList | Where-Object { $_.name -eq "Ubuntu" } | Select-Object -First 1
-        $pwshProfileObj = $profilesList | Where-Object { $_.name -eq "PowerShell_OhMyPosh" } | Select-Object -First 1
         
         if ($ubuntuProfileObj) { [void]$newList.Add($ubuntuProfileObj) }
         if ($pwshProfileObj) { [void]$newList.Add($pwshProfileObj) }
         
         foreach ($prof in $profilesList) {
-            if ($prof.name -ne "Ubuntu" -and $prof.name -ne "PowerShell_OhMyPosh") {
+            if ($prof -ne $ubuntuProfileObj -and $prof -ne $pwshProfileObj) {
                 [void]$newList.Add($prof)
             }
         }
@@ -202,7 +201,7 @@ apt-get update
 apt-get install -y unzip wget curl
 curl -s https://ohmyposh.dev/install.sh | bash -s
 "@
-$wslRootCommands | wsl -d Ubuntu -u root -e bash
+$wslRootCommands | wsl -d $WslDistroName -u root -e bash
 
 Write-Host "Executing user-level theme configuration inside WSL..."
 $wslUserCommands = @"
@@ -218,7 +217,7 @@ if ! grep -q 'oh-my-posh init bash' ~/.bashrc; then
     echo 'eval "`$(oh-my-posh init bash --config '"'"'~/.poshthemes/hul10.omp.json'"'"')"' >> ~/.bashrc
 fi
 "@
-$wslUserCommands | wsl -d Ubuntu -e bash
+$wslUserCommands | wsl -d $WslDistroName -e bash
 
 Write-Host "WSL configuration completed." -ForegroundColor Green
 
