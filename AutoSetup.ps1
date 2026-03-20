@@ -119,6 +119,7 @@ if (Test-Path $TerminalSettingsPath) {
     if (-not $ubuntuProfile) {
         $newProfile = [PSCustomObject]@{
             commandline = "C:\WINDOWS\system32\wsl.exe -d Ubuntu"
+            colorScheme = "Ubuntu"
             font = [PSCustomObject]@{ face = "MesloLGS Nerd Font" }
             guid = "{b453ae62-c2c6-4839-a966-009a87ff44bf}"
             hidden = $false
@@ -128,6 +129,14 @@ if (Test-Path $TerminalSettingsPath) {
         }
         $settings.profiles.list += $newProfile
         Write-Host "Added Ubuntu profile to Windows Terminal." -ForegroundColor Green
+    } else {
+        if (-not $ubuntuProfile.font) {
+            $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "font" -Value (New-Object PSObject)
+        }
+        $ubuntuProfile.font | Add-Member -MemberType NoteProperty -Name "face" -Value "MesloLGS Nerd Font" -Force
+        $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value "Ubuntu" -Force
+        $ubuntuProfile | Add-Member -MemberType NoteProperty -Name "icon" -Value "https://assets.ubuntu.com/v1/49a1a858-favicon-32x32.png" -Force
+        Write-Host "Updated existing Ubuntu profile in Windows Terminal." -ForegroundColor Green
     }
 
     $settings | ConvertTo-Json -Depth 10 | Set-Content -Path $TerminalSettingsPath
